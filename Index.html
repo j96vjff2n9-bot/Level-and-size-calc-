@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MEXC Stop-Loss Position Sizer</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 520px; margin: 24px auto; padding: 0 16px; background: #111318; color: #f3f4f6; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    label { display: block; font-size: 12px; color: #9ca3af; margin-bottom: 4px; }
+    input, select { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 6px; border: 1px solid #374151; background: #1f2937; color: #fff; font-size: 14px; }
+    .out { margin-top: 18px; padding: 14px; border-radius: 8px; background: #18202c; border: 1px solid #2d3b4e; }
+    .row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #263242; font-size: 14px; }
+    .row:last-child { border-bottom: none; }
+    .val { font-weight: 600; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <h2>MEXC Position Sizer</h2>
+  <div class="grid">
+    <div>
+      <label>Portfolio Equity ($)</label>
+      <input id="equity" type="number" step="any" value="10000" />
+    </div>
+    <div>
+      <label>Max Acceptable Loss ($)</label>
+      <input id="maxLoss" type="number" step="any" value="100" />
+    </div>
+    <div>
+      <label>Side</label>
+      <select id="side">
+        <option value="long">Long</option>
+        <option value="short">Short</option>
+      </select>
+    </div>
+    <div>
+      <label>Leverage (x)</label>
+      <input id="lev" type="number" step="any" value="10" min="1" />
+    </div>
+    <div>
+      <label>Entry Price ($)</label>
+      <input id="entry" type="number" step="any" value="100" />
+    </div>
+    <div>
+      <label>Stop Loss Price ($)</label>
+      <input id="stop" type="number" step="any" value="95" />
+    </div>
+    <div>
+      <label>Entry Fee (%)</label>
+      <input id="feeEntry" type="number" step="any" value="0.02" />
+    </div>
+    <div>
+      <label>Exit Fee (%)</label>
+      <input id="feeExit" type="number" step="any" value="0.02" />
+    </div>
+  </div>
+
+  <div class="out" id="output"></div>
+
+  <script>
+    const ids = ["equity", "maxLoss", "side", "lev", "entry", "stop", "feeEntry", "feeExit"];
+    const getVal = id => parseFloat(document.getElementById(id).value);
+
+    function calc() {
+      const equity = getVal("equity") || 0;
+      const maxLoss = getVal("maxLoss") || 0;
+      const side = document.getElementById("side").value;
+      const lev = Math.max(1, getVal("lev") || 1);
+      const entry = getVal("entry") || 0;
+      const stop = getVal("stop") || 0;
+      const fIn = (getVal("feeEntry") || 0) / 100;
+      const fOut = (getVal("feeExit") || 0) / 100;
+
+      const priceMove = side === "long" ? (entry - stop) : (stop - entry);
+      const unitLoss = priceMove + entry * fIn + stop * fOut;
+
+      let html = "";
+      if (entry <= 0 || stop <= 0 || maxLoss <= 0 || unitLoss <= 0) {
+        html = `<div class="row"><span>Status</span><span class="val">Enter valid positive prices, max loss, and stop in loss direction</span></div>`;
+      } else {
+        const qty = maxLoss / unitLoss;
+        const notional = qty * entry;
+        const margin = notional / lev;
+        const riskPct = equity > 0 ? (maxLoss / equity) * 100 : 0;
+
+        html = `
+          <div class="row"><span>Size (Units / Base)</span><span class="val">${qty.toFixed(4)}</span></div>
+          <div class="row"><span>Trade Notional Value ($)</span><span class="val">$${notional.toFixed(2)}</span></div>
+          <div class="row"><span>Required Margin @ ${lev}x ($)</span><span class="val">$${margin.toFixed(2)}</span></div>
+          <div class="row"><span>Loss per 1 Unit w/ Fees ($)</span><span class="val">$${unitLoss.toFixed(4)}</span></div>
+          <div class="row"><span>Risk % of Equity</span><span class="val">${riskPct.toFixed(2)}%</span></div>
+        `;
+      }
+      document.getElementById("output").innerHTML = html;
+    }
+
+    ids.forEach(id => document.getElementById(id).addEventListener("input", calc));
+    calc();
+  </script>
+</body>
+</html>
